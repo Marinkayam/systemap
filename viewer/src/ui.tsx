@@ -1,5 +1,5 @@
 // The library's own small kit. Neutral on purpose: the project's design system is the colour.
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import data from "virtual:systemap/data";
 import type { Token } from "./types";
 
@@ -72,6 +72,8 @@ const paths: Record<string, ReactNode> = {
 	check: <path d="m5 12 5 5 9-10" />,
 	external: <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
 	reset: <path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4" />,
+	arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+	right: <path d="m9 6 6 6-6 6" />,
 };
 
 export function Icon({ name, size = 16 }: { name: keyof typeof paths | string; size?: number }) {
@@ -101,13 +103,17 @@ export function PageHeader({
 	title,
 	status,
 	lede,
+	meta,
 	actions,
+	display,
 }: {
 	crumbs?: { label: string; to?: string }[];
 	title: ReactNode;
 	status?: ReactNode;
 	lede?: ReactNode;
+	meta?: ReactNode;
 	actions?: ReactNode;
+	display?: boolean;
 }) {
 	return (
 		<header>
@@ -124,10 +130,11 @@ export function PageHeader({
 			<div className="sm-title-row">
 				<div className="sm-title-main">
 					<div className="sm-title-line">
-						<h1 className="sm-h1">{title}</h1>
+						<h1 className={`sm-h1${display ? " is-display" : ""}`}>{title}</h1>
 						{status}
 					</div>
 					{lede ? <p className="sm-lede">{lede}</p> : null}
+					{meta ? <div className="sm-meta">{meta}</div> : null}
 				</div>
 				{actions ? <div className="sm-actions">{actions}</div> : null}
 			</div>
@@ -144,8 +151,14 @@ export function Tabs<T extends string>({
 	value: T;
 	onChange: (id: T) => void;
 }) {
+	const list = useRef<HTMLDivElement>(null);
+	const [bar, setBar] = useState({ x: 0, w: 0 });
+	useLayoutEffect(() => {
+		const el = list.current?.querySelector<HTMLElement>(".sm-tab.is-active");
+		if (el) setBar({ x: el.offsetLeft, w: el.offsetWidth });
+	}, [value, tabs.length]);
 	return (
-		<div className="sm-tabs" role="tablist">
+		<div className="sm-tabs" role="tablist" ref={list}>
 			{tabs.map((t) => (
 				<button
 					key={t.id}
@@ -159,16 +172,42 @@ export function Tabs<T extends string>({
 					{t.count !== undefined ? <span className="sm-tab-count">{t.count}</span> : null}
 				</button>
 			))}
+			<span className="sm-tab-indicator" style={{ width: bar.w, transform: `translateX(${bar.x}px)` }} />
 		</div>
 	);
 }
 
-export function Section({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
+/** A number that counts up from zero when it first appears. */
+export function CountUp({ value, duration = 900 }: { value: number; duration?: number }) {
+	const [shown, setShown] = useState(0);
+	useEffect(() => {
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			setShown(value);
+			return;
+		}
+		let raf = 0;
+		const start = performance.now();
+		const tick = (now: number) => {
+			const t = Math.min(1, (now - start) / duration);
+			const eased = 1 - (1 - t) ** 4;
+			setShown(Math.round(value * eased));
+			if (t < 1) raf = requestAnimationFrame(tick);
+		};
+		raf = requestAnimationFrame(tick);
+		return () => cancelAnimationFrame(raf);
+	}, [value, duration]);
+	return <>{shown.toLocaleString("en-US")}</>;
+}
+
+export function Section({ title, note, aside, children }: { title: string; note?: ReactNode; aside?: ReactNode; children: ReactNode }) {
 	return (
 		<section className="sm-section">
 			<div className="sm-section-head">
-				<h2>{title}</h2>
-				{note ? <p>{note}</p> : null}
+				<div>
+					<h2>{title}</h2>
+					{note ? <p>{note}</p> : null}
+				</div>
+				{aside ? <span className="sm-aside">{aside}</span> : null}
 			</div>
 			{children}
 		</section>

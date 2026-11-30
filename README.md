@@ -59,6 +59,10 @@ npx github:Marinkayam/systemap
 
 ## A tour
 
+<p align="center">
+  <img src="docs/tour.gif" alt="A 15-second tour: the overview arrives, then the Button page; the playground switches variant, size, loading and background, and the tabs slide to Props and Usage" width="100%">
+</p>
+
 ### Every component, on its own page
 
 The component page opens on the **playground**: your real component on a stage, its props beside it. Options become

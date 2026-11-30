@@ -166,7 +166,7 @@ export function FoundationPage({ id }: { id: string }) {
 			.map(([kind, title]) => ({ title, list: tokens.filter((t) => t.kind === kind) }))
 			.filter((g) => g.list.length);
 		body = groups.map((g) => (
-			<Section key={g.title} title={g.title} note={plural(g.list.length, "token")}>
+			<Section key={g.title} title={g.title} aside={plural(g.list.length, "token")}>
 				<TypeTable tokens={g.list} />
 			</Section>
 		));
@@ -186,10 +186,10 @@ export function FoundationPage({ id }: { id: string }) {
 				))}
 			</div>
 		);
-	} else body = <div style={{ marginTop: 24 }}><TokenTable tokens={tokens} /></div>;
+	} else body = <div className="sm-section-gap"><TokenTable tokens={tokens} /></div>;
 
 	return (
-		<article>
+		<article className="sm-enter">
 			<PageHeader
 				crumbs={[{ label: "Foundations" }, { label: f.title }]}
 				title={f.title}
@@ -211,7 +211,7 @@ export function TokenPage({ name }: { name: string }) {
 	const users = data.components.filter((c) => t.usedBy.includes(c.file));
 	const f = FOUNDATIONS.find((x) => x.kinds.includes(t.kind));
 	return (
-		<article>
+		<article className="sm-enter">
 			<PageHeader
 				crumbs={[{ label: "Foundations" }, { label: f?.title ?? "Tokens", to: f ? `/f/${f.id}` : undefined }, { label: t.short }]}
 				title={<span className="sm-mono">{t.cssVar}</span>}
@@ -249,7 +249,7 @@ export function TokenPage({ name }: { name: string }) {
 				</dl>
 			</div>
 			{t.modes.length ? (
-				<Section title="Modes" note="Other values under a theme or data attribute">
+				<Section title="Modes" note="Other values under a theme or data attribute.">
 					<Panel>
 						<table className="sm-table">
 							<tbody>
@@ -268,7 +268,7 @@ export function TokenPage({ name }: { name: string }) {
 					</Panel>
 				</Section>
 			) : null}
-			<Section title="Components using it" note={users.length ? plural(users.length, "component") : undefined}>
+			<Section title="Components using it" aside={users.length ? plural(users.length, "component") : undefined}>
 				{users.length ? (
 					<div className="sm-chips">
 						{users.map((c) => (

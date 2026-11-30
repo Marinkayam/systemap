@@ -1,6 +1,6 @@
 import { useState } from "react";
 import data from "virtual:systemap/data";
-import { Icon, PageHeader, Panel, Pill, Section, href, plural, tokenValue } from "../ui";
+import { CountUp, Icon, PageHeader, Panel, Pill, Section, href, plural, tokenValue } from "../ui";
 import { FOUNDATIONS, foundationTokens } from "./foundations";
 import type { Component } from "../types";
 
@@ -21,8 +21,11 @@ function Kpis({ items }: { items: { label: string; value: React.ReactNode; note?
 			{items.map((k) => {
 				const body = (
 					<>
-						<span className="sm-kpi-label">{k.label}</span>
-						<span className="sm-kpi-value">{k.value}</span>
+						<span className="sm-kpi-label">
+							{k.label}
+							{k.to ? <Icon name="arrow" size={14} /> : null}
+						</span>
+						<span className="sm-kpi-value">{typeof k.value === "number" ? <CountUp value={k.value} /> : k.value}</span>
 						{k.note ? <span className={`sm-kpi-note${k.warn ? " is-warn" : ""}`}>{k.note}</span> : null}
 					</>
 				);
@@ -45,11 +48,15 @@ function Finding() {
 	if (!worst) return null;
 	return (
 		<div className="sm-finding">
+			<span className="sm-finding-dot" aria-hidden="true" />
 			<span>
 				<strong>{worst.title}</strong> carries {worst.hardcoded.length} of the {h.hardcoded} hard-coded values, more than any other component.
 			</span>
 			<a className="sm-btn is-small" href={href(`/c/${worst.id}`)}>
 				Review {worst.title}
+				<span className="sm-btn-arrow">
+					<Icon name="arrow" size={14} />
+				</span>
 			</a>
 		</div>
 	);
@@ -59,20 +66,26 @@ function Palette() {
 	const colors = data.tokens.filter((t) => t.kind === "color" && !t.alias);
 	if (!colors.length) return null;
 	return (
-		<Section title="Palette" note={`${plural(colors.length, "colour")} as defined in ${data.css[0] ?? "your CSS"}`}>
+		<Section title="Palette" note="Every raw colour in the system. Hover to widen one, click to open it." aside={`${plural(colors.length, "colour")} · ${data.css[0] ?? "your CSS"}`}>
 			<div className="sm-palette">
-				{colors.map((t) => (
-					<a key={t.name} href={href(`/token/${t.name}`)} title={`${t.cssVar} ${t.value}`} aria-label={t.cssVar} style={{ background: tokenValue(t) }} />
+				{colors.map((t, i) => (
+					<a
+						key={t.name}
+						href={href(`/token/${t.name}`)}
+						title={`${t.cssVar} ${t.value}`}
+						aria-label={t.cssVar}
+						style={{ background: tokenValue(t), ["--i" as string]: i }}
+					/>
 				))}
 			</div>
 		</Section>
 	);
 }
 
-function UsesBar({ c, max }: { c: Component; max: number }) {
+function UsesBar({ c, max, i }: { c: Component; max: number; i: number }) {
 	return (
 		<span className="sm-bar">
-			<span style={{ width: `${(c.usageTotal / max) * 100}%` }} />
+			<span style={{ width: `${(c.usageTotal / max) * 100}%`, ["--i" as string]: i }} />
 		</span>
 	);
 }
@@ -81,8 +94,9 @@ export function Overview() {
 	const top = [...data.components].sort((a, b) => b.usageTotal - a.usageTotal).slice(0, 9);
 	const max = Math.max(1, top[0]?.usageTotal ?? 1);
 	return (
-		<article>
+		<article className="sm-enter">
 			<PageHeader
+				display
 				title={data.project}
 				status={<HealthPill />}
 				lede={
@@ -123,7 +137,7 @@ export function Overview() {
 				]}
 			/>
 			<Palette />
-			<div className="sm-row-2" style={{ marginTop: 32 }}>
+			<div className="sm-row-2 sm-section-gap">
 				<Panel title="Most used" note="How often each component is rendered in the product">
 					<table className="sm-table">
 						<thead>
@@ -135,7 +149,7 @@ export function Overview() {
 							</tr>
 						</thead>
 						<tbody>
-							{top.map((c) => (
+							{top.map((c, i) => (
 								<tr key={c.id} className="is-link" onClick={() => (window.location.hash = `/c/${c.id}`)}>
 									<td>
 										<a href={href(`/c/${c.id}`)} className="sm-row-link">
@@ -144,7 +158,7 @@ export function Overview() {
 										<span className="sm-sub">{c.group}</span>
 									</td>
 									<td className="sm-hide-phone">
-										<UsesBar c={c} max={max} />
+										<UsesBar c={c} max={max} i={i} />
 									</td>
 									<td className="is-num">{c.usageTotal.toLocaleString("en-US")}</td>
 									<td className={`is-num sm-hide-phone${c.hardcoded.length ? "" : " is-dim"}`}>{c.hardcoded.length || "0"}</td>
@@ -153,13 +167,14 @@ export function Overview() {
 						</tbody>
 					</table>
 				</Panel>
-				<div className="sm-title-main" style={{ gap: "var(--gap)" }}>
-					<Panel title="Needs attention" foot={<a href={href("/health")}>Full health report</a>}>
+				<div className="sm-stack">
+					<Panel title="Needs attention" foot={<a href={href("/health")}>Full health report <Icon name="arrow" size={14} /></a>}>
 						<div className="sm-list">
 							{withHardcoded.slice(0, 4).map((c) => (
 								<a key={c.id} className="sm-list-row" href={href(`/c/${c.id}`)}>
 									<span className="sm-grow">{c.title}</span>
 									<span className="sm-muted sm-num">{plural(c.hardcoded.length, "value")}</span>
+									<span className="sm-go"><Icon name="right" size={14} /></span>
 								</a>
 							))}
 							{!withHardcoded.length ? <p className="sm-empty">Nothing. Every component uses tokens only.</p> : null}
@@ -172,6 +187,7 @@ export function Overview() {
 									<Icon name={f.icon} />
 									<span className="sm-grow">{f.title}</span>
 									<span className="sm-muted sm-num">{plural(foundationTokens(f.id).length, "token")}</span>
+									<span className="sm-go"><Icon name="right" size={14} /></span>
 								</a>
 							))}
 						</div>
@@ -190,7 +206,7 @@ export function Health() {
 	const shownTokens = allTokens ? unusedTokens : unusedTokens.slice(0, 8);
 
 	return (
-		<article>
+		<article className="sm-enter">
 			<PageHeader
 				crumbs={[{ label: data.project, to: "/" }, { label: "Health" }]}
 				title="Health"
@@ -205,7 +221,7 @@ export function Health() {
 				]}
 			/>
 
-			<Section title="Hard-coded values" note={breakdown}>
+			<Section title="Hard-coded values" note="Values written straight into a component instead of taken from a token." aside={breakdown}>
 				<Panel>
 					{withHardcoded.length ? (
 						<table className="sm-table">
@@ -245,7 +261,7 @@ export function Health() {
 				</Panel>
 			</Section>
 
-			<div className="sm-row-even" style={{ marginTop: 32 }}>
+			<div className="sm-row-even sm-section-gap">
 				<Panel
 					title="Unused tokens"
 					note="Defined in CSS, used nowhere in the project"

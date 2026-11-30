@@ -12,7 +12,7 @@ function useRoute() {
 	useEffect(() => {
 		const on = () => {
 			setRoute(read());
-			document.querySelector(".sm-sheet")?.scrollTo({ top: 0 });
+			document.querySelector(".sm-scroll")?.scrollTo({ top: 0 });
 		};
 		window.addEventListener("hashchange", on);
 		return () => window.removeEventListener("hashchange", on);
@@ -243,7 +243,11 @@ export function App() {
 				</header>
 				{menu ? <button type="button" className="sm-sr" onClick={() => setMenu(false)}>Close menu</button> : null}
 				<main className="sm-sheet" onClick={() => menu && setMenu(false)}>
-					<div className="sm-page">{page}</div>
+					<div className="sm-scroll">
+						<div className="sm-page" key={route}>
+							{page}
+						</div>
+					</div>
 				</main>
 			</div>
 		</StageProvider>

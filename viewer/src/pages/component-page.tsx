@@ -139,7 +139,9 @@ function Playground({ component, ex }: { component: Component; ex: Export }) {
 					<StageTools />
 				</div>
 				<Stage variant="big">
-					<Render component={component} ex={ex} props={own} text={text} />
+					<span key={JSON.stringify(own)} className="sm-stage-item">
+						<Render component={component} ex={ex} props={own} text={text} />
+					</span>
 				</Stage>
 				<div className="sm-code">
 					<CodeLine ex={ex} values={own} text={text} />
@@ -250,8 +252,10 @@ function Variants({ component, ex }: { component: Component; ex: Export }) {
 	return (
 		<section className="sm-section">
 			<div className="sm-section-head">
-				<h2>Variants</h2>
-				<p>Every value of every option, rendered from the source</p>
+				<div>
+					<h2>Variants</h2>
+					<p>Every value of every option, rendered from the source.</p>
+				</div>
 			</div>
 			<div className="sm-panel">
 				{rows.map((r) => (
@@ -409,6 +413,9 @@ function Relation({ files, empty }: { files: string[]; empty: string }) {
 						<Icon name={c?.kind === "pattern" ? "pattern" : "component"} />
 						<span className="sm-grow">{c?.title ?? f}</span>
 						<span className="sm-muted sm-num">{c ? plural(c.usageTotal, "use") : ""}</span>
+						<span className="sm-go">
+							<Icon name="right" size={14} />
+						</span>
 					</a>
 				);
 			})}
@@ -429,14 +436,14 @@ function UsageTab({ component, ex }: { component: Component; ex: Export }) {
 					{areas.length ? (
 						<table className="sm-table">
 							<tbody>
-								{areas.slice(0, 10).map(([area, n]) => (
+								{areas.slice(0, 10).map(([area, n], i) => (
 									<tr key={area}>
 										<td>
 											<code>{area}</code>
 										</td>
 										<td style={{ width: "45%" }}>
 											<span className="sm-bar">
-												<span style={{ width: `${(n / max) * 100}%` }} />
+												<span style={{ width: `${(n / max) * 100}%`, ["--i" as string]: i }} />
 											</span>
 										</td>
 										<td className="is-num is-tight">{n}</td>
@@ -448,7 +455,7 @@ function UsageTab({ component, ex }: { component: Component; ex: Export }) {
 						<p className="sm-empty">Not rendered anywhere outside its own file yet.</p>
 					)}
 				</Panel>
-				<div className="sm-title-main" style={{ gap: "var(--gap)" }}>
+				<div className="sm-stack">
 					<Panel title="Built from">
 						<Relation files={component.imports} empty="No other library components." />
 					</Panel>
@@ -458,15 +465,17 @@ function UsageTab({ component, ex }: { component: Component; ex: Export }) {
 				</div>
 			</div>
 			{ex.ambiguous ? (
-				<p className="sm-muted" style={{ marginTop: 12 }}>
+				<p className="sm-muted sm-note">
 					Another file in the library also exports {ex.name}, so these counts may include both.
 				</p>
 			) : null}
 			{ex.usage.locations.length ? (
 				<section className="sm-section">
 					<div className="sm-section-head">
-						<h2>Files</h2>
-						<p>{ex.usage.locations.length < ex.usage.files ? `First ${ex.usage.locations.length} of ${ex.usage.files}` : null}</p>
+						<div>
+							<h2>Files</h2>
+							<p>{ex.usage.locations.length < ex.usage.files ? `The first ${ex.usage.locations.length} of ${ex.usage.files}.` : "Every file that renders it."}</p>
+						</div>
 					</div>
 					<Panel>
 						<table className="sm-table">
@@ -554,21 +563,20 @@ export function ComponentPage({ component }: { component: Component }) {
 	const issues = component.hardcoded.length;
 
 	return (
-		<article>
+		<article className="sm-enter">
 			<PageHeader
 				crumbs={[{ label: kindLabel }, { label: component.group }, { label: component.title }]}
 				title={component.title}
 				status={issues ? <Pill tone="warn">{plural(issues, "hard-coded value")}</Pill> : <Pill tone="ok">Uses tokens only</Pill>}
-				lede={
+				lede={description ? firstSentences(description) : undefined}
+				meta={
 					<>
-						{description ? (
-							<>
-								{firstSentences(description)}
-								<br />
-							</>
-						) : null}
-						<code>{component.file}</code>
-						<span> · {plural(component.usageTotal, "use")} in the product</span>
+						<span>
+							<Icon name={component.kind === "pattern" ? "pattern" : "component"} size={14} />
+							<code>{component.file}</code>
+						</span>
+						<span>{plural(component.usageTotal, "use")} in the product</span>
+						{component.imports.length ? <span>built from {plural(component.imports.length, "component")}</span> : null}
 					</>
 				}
 				actions={
@@ -587,13 +595,16 @@ export function ComponentPage({ component }: { component: Component }) {
 						</button>
 						<a className="sm-btn is-primary" href={`vscode://file/${data.root}/${component.file}`}>
 							Open in editor
+							<span className="sm-btn-arrow">
+								<Icon name="arrow" size={14} />
+							</span>
 						</a>
 					</>
 				}
 			/>
 
 			{component.exports.length > 1 ? (
-				<div className="sm-title-line" style={{ marginTop: 20 }}>
+				<div className="sm-title-line sm-exports">
 					<span className="sm-muted">Exports</span>
 					<div className="sm-seg is-large" role="group" aria-label="Exports">
 						{component.exports.map((e, i) => (
@@ -619,12 +630,12 @@ export function ComponentPage({ component }: { component: Component }) {
 			/>
 
 			{tab === "preview" ? (
-				<>
+				<div key={`preview-${ex.name}`} className="sm-tab-panel is-flush">
 					<Playground key={ex.name} component={component} ex={ex} />
 					<Variants component={component} ex={ex} />
-				</>
+				</div>
 			) : (
-				<div style={{ marginTop: 24 }}>
+				<div key={tab} className="sm-tab-panel">
 					{tab === "props" ? <PropsTab ex={ex} /> : null}
 					{tab === "tokens" ? <TokensTab component={component} /> : null}
 					{tab === "states" ? <StatesTab component={component} /> : null}
