@@ -1,6 +1,8 @@
 // Serves the library: the viewer app, the project's own components and CSS,
 // and the scan result as virtual modules. Rescans when the design system changes.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,7 +38,8 @@ function systemapPlugin(config, state) {
 				return `export const loaders = {\n${lines.join("\n")}\n};`;
 			}
 			if (id === resolved(PROJECT_CSS)) {
-				return config.css.map((f) => `import ${JSON.stringify(toFs(path.join(config.root, f)))};`).join("\n");
+				const files = state.cssEntry ? [state.cssEntry] : config.css.map((f) => path.join(config.root, f));
+				return files.map((f) => `import ${JSON.stringify(toFs(f))};`).join("\n");
 			}
 		},
 		configureServer(server) {
@@ -95,7 +98,27 @@ function tsconfigAliases(config) {
 	}
 }
 
+/**
+ * Tailwind finds class names relative to the stylesheet's build root, which is
+ * the viewer here, not the project. A small entry stylesheet imports the
+ * project's CSS and points Tailwind at the project's own sources.
+ */
+function writeCssEntry(config) {
+	if (!config.tailwind || !config.css.length) return null;
+	const dir = path.join(os.tmpdir(), "systemap", createHash("sha1").update(config.root).digest("hex").slice(0, 12));
+	fs.mkdirSync(dir, { recursive: true });
+	const sources = [...new Set([...config.componentDirs, ...config.usageDirs])].map((d) => path.join(config.root, d));
+	const css = [
+		...config.css.map((f) => `@import ${JSON.stringify(path.join(config.root, f))};`),
+		...sources.map((d) => `@source ${JSON.stringify(d)};`),
+	].join("\n");
+	const file = path.join(dir, "entry.css");
+	fs.writeFileSync(file, `${css}\n`);
+	return file;
+}
+
 export async function viteConfig(config, state, { port, outDir } = {}) {
+	state.cssEntry = writeCssEntry(config);
 	const alias = [];
 	// One React for the viewer and the project's components: the project's own.
 	for (const name of ["react", "react-dom"]) {
@@ -140,7 +163,7 @@ export async function viteConfig(config, state, { port, outDir } = {}) {
 		server: {
 			port: port ?? 6060,
 			strictPort: false,
-			fs: { allow: [config.root, path.resolve(here, "..")] },
+			fs: { allow: [config.root, path.resolve(here, ".."), os.tmpdir()] },
 		},
 		optimizeDeps: {
 			entries: [

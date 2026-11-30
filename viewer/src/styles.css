@@ -370,6 +370,7 @@
 	border: 1px solid var(--border);
 	border-radius: var(--radius-sheet);
 	background: var(--surface);
+	clip-path: inset(0 round var(--radius-sheet));
 }
 .sm-page {
 	max-width: 1124px;
@@ -1527,4 +1528,16 @@ a.sm-list-row:hover {
 }
 .sm-fam-name span:first-child {
 	font-weight: 500;
+}
+.sm-search-field input:focus-visible {
+	outline: none;
+}
+.sm-search-field:focus-within {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px rgb(27 108 128 / 0.12);
+}
+@media (max-width: 860px) {
+	.sm-sheet {
+		clip-path: none;
+	}
 }

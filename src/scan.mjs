@@ -273,6 +273,29 @@ function decorate(v, i) {
 	return out;
 }
 
+/** Union members in the order the code writes them (the checker's own order is arbitrary). */
+function writtenOrder(checker, decl, values) {
+	let node = decl.type;
+	for (let i = 0; node && i < 4; i++) {
+		if (ts.isUnionTypeNode(node)) {
+			const written = node.types
+				.map((t) => (ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal) ? t.literal.text : null))
+				.filter((v) => v !== null);
+			const set = new Set(values);
+			if (written.length === values.length && written.every((v) => set.has(v))) return written;
+			return values;
+		}
+		if (ts.isTypeReferenceNode(node)) {
+			let sym = checker.getSymbolAtLocation(node.typeName);
+			if (sym && sym.flags & ts.SymbolFlags.Alias) sym = checker.getAliasedSymbol(sym);
+			const d = sym?.declarations?.find((x) => ts.isTypeAliasDeclaration(x));
+			node = d?.type;
+		} else if (ts.isParenthesizedTypeNode(node)) node = node.type;
+		else break;
+	}
+	return values;
+}
+
 function propsOfComponent(checker, symbol, node, root) {
 	const type = checker.getTypeOfSymbolAtLocation(symbol, node);
 	const sigs = type.getCallSignatures();
@@ -296,7 +319,7 @@ function propsOfComponent(checker, symbol, node, root) {
 		let values = [];
 		if (t.isUnion() && t.types.every((x) => x.isStringLiteral())) {
 			control = "select";
-			values = t.types.map((x) => x.value);
+			values = writtenOrder(checker, decl, t.types.map((x) => x.value));
 		} else if (t.isUnion() && t.types.every((x) => x.isNumberLiteral())) {
 			control = "select";
 			values = t.types.map((x) => x.value);
