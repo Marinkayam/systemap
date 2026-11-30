@@ -1,146 +1,299 @@
+import { useState } from "react";
 import data from "virtual:systemap/data";
-import { Chip, Section, navigate } from "../ui";
+import { Icon, PageHeader, Panel, Pill, Section, href, plural, tokenValue } from "../ui";
 import { FOUNDATIONS, foundationTokens } from "./foundations";
+import type { Component } from "../types";
 
 const components = data.components.filter((c) => c.kind === "component");
 const patterns = data.components.filter((c) => c.kind === "pattern");
+const withHardcoded = [...data.components].filter((c) => c.hardcoded.length).sort((a, b) => b.hardcoded.length - a.hardcoded.length);
+const unusedTokens = data.tokens.filter((t) => t.uses === 0);
+const unusedComponents = data.components.filter((c) => c.usageTotal === 0);
+const h = data.health;
 
-function Stat({ value, label, to, tone }: { value: number | string; label: string; to: string; tone?: "warn" }) {
+function HealthPill() {
+	return <Pill tone={h.score >= 80 ? "ok" : "warn"}>Health {h.score}/100</Pill>;
+}
+
+function Kpis({ items }: { items: { label: string; value: React.ReactNode; note?: string; warn?: boolean; to?: string }[] }) {
 	return (
-		<button type="button" className="sm-stat" onClick={() => navigate(to)}>
-			<span className={`sm-stat-value${tone ? ` is-${tone}` : ""}`}>{value}</span>
-			<span className="sm-muted">{label}</span>
-		</button>
+		<div className="sm-kpis">
+			{items.map((k) => {
+				const body = (
+					<>
+						<span className="sm-kpi-label">{k.label}</span>
+						<span className="sm-kpi-value">{k.value}</span>
+						{k.note ? <span className={`sm-kpi-note${k.warn ? " is-warn" : ""}`}>{k.note}</span> : null}
+					</>
+				);
+				return k.to ? (
+					<a key={k.label} className="sm-kpi" href={href(k.to)}>
+						{body}
+					</a>
+				) : (
+					<div key={k.label} className="sm-kpi">
+						{body}
+					</div>
+				);
+			})}
+		</div>
+	);
+}
+
+function Finding() {
+	const worst = withHardcoded[0];
+	if (!worst) return null;
+	return (
+		<div className="sm-finding">
+			<span>
+				<strong>{worst.title}</strong> carries {worst.hardcoded.length} of the {h.hardcoded} hard-coded values, more than any other component.
+			</span>
+			<a className="sm-btn is-small" href={href(`/c/${worst.id}`)}>
+				Review {worst.title}
+			</a>
+		</div>
+	);
+}
+
+function Palette() {
+	const colors = data.tokens.filter((t) => t.kind === "color" && !t.alias);
+	if (!colors.length) return null;
+	return (
+		<Section title="Palette" note={`${plural(colors.length, "colour")} as defined in ${data.css[0] ?? "your CSS"}`}>
+			<div className="sm-palette">
+				{colors.map((t) => (
+					<a key={t.name} href={href(`/token/${t.name}`)} title={`${t.cssVar} ${t.value}`} aria-label={t.cssVar} style={{ background: tokenValue(t) }} />
+				))}
+			</div>
+		</Section>
+	);
+}
+
+function UsesBar({ c, max }: { c: Component; max: number }) {
+	return (
+		<span className="sm-bar">
+			<span style={{ width: `${(c.usageTotal / max) * 100}%` }} />
+		</span>
 	);
 }
 
 export function Overview() {
-	const top = [...data.components].sort((a, b) => b.usageTotal - a.usageTotal).slice(0, 8);
+	const top = [...data.components].sort((a, b) => b.usageTotal - a.usageTotal).slice(0, 9);
+	const max = Math.max(1, top[0]?.usageTotal ?? 1);
 	return (
-		<article className="sm-page">
-			<header className="sm-page-head">
-				<span className="sm-eyebrow">Design system</span>
-				<h1>{data.project}</h1>
-				<p className="sm-desc">
-					Built from your code: <code>{data.componentDirs.join(", ")}</code> and <code>{data.css.join(", ") || "no token files"}</code>. Scanned{" "}
-					{data.health.scannedFiles} files in {data.ms} ms.
-				</p>
-			</header>
-			<div className="sm-stats">
-				<Stat value={data.tokens.length} label="Tokens" to="/f/colors" />
-				<Stat value={components.length} label="Components" to={components[0] ? `/c/${components[0].id}` : "/"} />
-				<Stat value={patterns.length} label="Patterns" to={patterns[0] ? `/c/${patterns[0].id}` : "/"} />
-				<Stat value={`${data.health.score}/100`} label="Health" to="/health" tone={data.health.score < 70 ? "warn" : undefined} />
+		<article>
+			<PageHeader
+				title={data.project}
+				status={<HealthPill />}
+				lede={
+					<>
+						Built from <code>{data.componentDirs.join(", ")}</code>
+						{data.css.length ? (
+							<>
+								{" "}
+								with tokens from <code>{data.css.join(", ")}</code>
+							</>
+						) : null}
+						. {plural(h.scannedFiles, "file")} read in {(data.ms / 1000).toFixed(1)} s.
+					</>
+				}
+				actions={
+					<a className="sm-btn is-primary" href={href("/health")}>
+						Open health report
+					</a>
+				}
+			/>
+			<Finding />
+			<Kpis
+				items={[
+					{ label: "Components", value: components.length, note: patterns.length ? `plus ${plural(patterns.length, "pattern")}` : "no patterns yet" },
+					{ label: "Tokens", value: data.tokens.length, note: unusedTokens.length ? `${unusedTokens.length} never used` : "all in use", warn: unusedTokens.length > 0, to: "/f/colors" },
+					{ label: "Hard-coded values", value: h.hardcoded, note: `in ${plural(withHardcoded.length, "component")}`, warn: h.hardcoded > 0, to: "/health" },
+					{
+						label: "Health",
+						value: (
+							<>
+								{h.score}
+								<small>/100</small>
+							</>
+						),
+						note: "drift lowers the score",
+						to: "/health",
+					},
+				]}
+			/>
+			<Palette />
+			<div className="sm-row-2" style={{ marginTop: 32 }}>
+				<Panel title="Most used" note="How often each component is rendered in the product">
+					<table className="sm-table">
+						<thead>
+							<tr>
+								<th>Component</th>
+								<th className="sm-hide-phone" style={{ width: "34%" }} />
+								<th className="is-num">Uses</th>
+								<th className="is-num sm-hide-phone">Hard-coded</th>
+							</tr>
+						</thead>
+						<tbody>
+							{top.map((c) => (
+								<tr key={c.id} className="is-link" onClick={() => (window.location.hash = `/c/${c.id}`)}>
+									<td>
+										<a href={href(`/c/${c.id}`)} className="sm-row-link">
+											{c.title}
+										</a>
+										<span className="sm-sub">{c.group}</span>
+									</td>
+									<td className="sm-hide-phone">
+										<UsesBar c={c} max={max} />
+									</td>
+									<td className="is-num">{c.usageTotal.toLocaleString("en-US")}</td>
+									<td className={`is-num sm-hide-phone${c.hardcoded.length ? "" : " is-dim"}`}>{c.hardcoded.length || "0"}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</Panel>
+				<div className="sm-title-main" style={{ gap: "var(--gap)" }}>
+					<Panel title="Needs attention" foot={<a href={href("/health")}>Full health report</a>}>
+						<div className="sm-list">
+							{withHardcoded.slice(0, 4).map((c) => (
+								<a key={c.id} className="sm-list-row" href={href(`/c/${c.id}`)}>
+									<span className="sm-grow">{c.title}</span>
+									<span className="sm-muted sm-num">{plural(c.hardcoded.length, "value")}</span>
+								</a>
+							))}
+							{!withHardcoded.length ? <p className="sm-empty">Nothing. Every component uses tokens only.</p> : null}
+						</div>
+					</Panel>
+					<Panel title="Foundations">
+						<div className="sm-list">
+							{FOUNDATIONS.filter((f) => foundationTokens(f.id).length).map((f) => (
+								<a key={f.id} className="sm-list-row" href={href(`/f/${f.id}`)}>
+									<Icon name={f.icon} />
+									<span className="sm-grow">{f.title}</span>
+									<span className="sm-muted sm-num">{plural(foundationTokens(f.id).length, "token")}</span>
+								</a>
+							))}
+						</div>
+					</Panel>
+				</div>
 			</div>
-
-			<Section title="Foundations">
-				<div className="sm-card-grid">
-					{FOUNDATIONS.filter((f) => foundationTokens(f.id).length).map((f) => (
-						<button key={f.id} type="button" className="sm-card" onClick={() => navigate(`/f/${f.id}`)}>
-							<strong>{f.title}</strong>
-							<span className="sm-muted">{foundationTokens(f.id).length} tokens</span>
-						</button>
-					))}
-				</div>
-			</Section>
-
-			<Section title="Most used" hint="The components your product leans on.">
-				<div className="sm-card-grid">
-					{top.map((c) => (
-						<button key={c.id} type="button" className="sm-card" onClick={() => navigate(`/c/${c.id}`)}>
-							<strong>{c.title}</strong>
-							<span className="sm-muted">
-								{c.usageTotal} uses · {c.group}
-							</span>
-							{c.hardcoded.length ? <Chip tone="warn">{c.hardcoded.length} hard-coded</Chip> : null}
-						</button>
-					))}
-				</div>
-			</Section>
 		</article>
 	);
 }
 
 export function Health() {
-	const withHardcoded = data.components.filter((c) => c.hardcoded.length).sort((a, b) => b.hardcoded.length - a.hardcoded.length);
-	const unusedTokens = data.tokens.filter((t) => t.uses === 0);
-	const unusedComponents = data.components.filter((c) => c.usageTotal === 0);
+	const [allTokens, setAllTokens] = useState(false);
 	const byRule = new Map<string, number>();
-	for (const c of withHardcoded) for (const h of c.hardcoded) byRule.set(h.label, (byRule.get(h.label) ?? 0) + 1);
+	for (const c of withHardcoded) for (const f of c.hardcoded) byRule.set(f.label, (byRule.get(f.label) ?? 0) + 1);
+	const breakdown = [...byRule.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k.toLowerCase()}${v === 1 ? "" : "s"}`).join(" · ");
+	const shownTokens = allTokens ? unusedTokens : unusedTokens.slice(0, 8);
 
 	return (
-		<article className="sm-page">
-			<header className="sm-page-head">
-				<span className="sm-eyebrow">Health</span>
-				<h1>
-					{data.health.score}
-					<span className="sm-muted">/100</span>
-				</h1>
-				<p className="sm-desc">
-					Starts at 100 and loses points for values that bypass the tokens, tokens nobody uses, and components nobody uses.
-				</p>
-			</header>
-			<div className="sm-stats">
-				<Stat value={data.health.hardcoded} label="Hard-coded values" to="/health" tone={data.health.hardcoded ? "warn" : undefined} />
-				<Stat value={data.health.unusedTokens} label="Unused tokens" to="/health" />
-				<Stat value={data.health.unusedComponents} label="Unused components" to="/health" />
-			</div>
+		<article>
+			<PageHeader
+				crumbs={[{ label: data.project, to: "/" }, { label: "Health" }]}
+				title="Health"
+				status={<HealthPill />}
+				lede="The score starts at 100 and drops for values that bypass the tokens, tokens nobody uses and components nobody renders."
+			/>
+			<Kpis
+				items={[
+					{ label: "Hard-coded values", value: h.hardcoded, note: `in ${plural(withHardcoded.length, "component")}`, warn: h.hardcoded > 0 },
+					{ label: "Unused tokens", value: h.unusedTokens, note: `of ${data.tokens.length} defined`, warn: h.unusedTokens > 0 },
+					{ label: "Unused components", value: h.unusedComponents, note: `of ${data.components.length} in the library` },
+				]}
+			/>
 
-			<Section title="Hard-coded values" hint={[...byRule.entries()].map(([k, v]) => `${k}: ${v}`).join(" · ")}>
-				{withHardcoded.length ? (
-					<table className="sm-table">
-						<thead>
-							<tr>
-								<th>Component</th>
-								<th>Findings</th>
-								<th>Examples</th>
-							</tr>
-						</thead>
-						<tbody>
-							{withHardcoded.map((c) => (
-								<tr key={c.id} className="sm-click" onClick={() => navigate(`/c/${c.id}`)}>
-									<td>
-										<strong>{c.title}</strong>
-										<div className="sm-muted">{c.file}</div>
-									</td>
-									<td>{c.hardcoded.length}</td>
-									<td className="sm-classes">{[...new Set(c.hardcoded.map((h) => h.match))].slice(0, 4).join("  ")}</td>
+			<Section title="Hard-coded values" note={breakdown}>
+				<Panel>
+					{withHardcoded.length ? (
+						<table className="sm-table">
+							<thead>
+								<tr>
+									<th>Component</th>
+									<th className="is-num">Values</th>
+									<th className="sm-hide-phone">Examples</th>
 								</tr>
+							</thead>
+							<tbody>
+								{withHardcoded.map((c) => (
+									<tr key={c.id} className="is-link" onClick={() => (window.location.hash = `/c/${c.id}`)}>
+										<td>
+											<a href={href(`/c/${c.id}`)} className="sm-row-link">
+												{c.title}
+											</a>
+											<span className="sm-sub">{c.file}</span>
+										</td>
+										<td className="is-num is-tight">{c.hardcoded.length}</td>
+										<td className="sm-hide-phone">
+											<span className="sm-chips">
+												{[...new Set(c.hardcoded.map((f) => f.match))].slice(0, 3).map((m) => (
+													<span key={m} className="sm-match">
+														{m.length > 28 ? `${m.slice(0, 28)}…` : m}
+													</span>
+												))}
+											</span>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					) : (
+						<p className="sm-empty">None. Every colour, size and space comes from a token.</p>
+					)}
+				</Panel>
+			</Section>
+
+			<div className="sm-row-even" style={{ marginTop: 32 }}>
+				<Panel
+					title="Unused tokens"
+					note="Defined in CSS, used nowhere in the project"
+					foot={
+						unusedTokens.length > 8 ? (
+							<>
+								<span>{allTokens ? `All ${unusedTokens.length}` : `8 of ${unusedTokens.length}`}</span>
+								<a href={href("/health")} onClick={(e) => (e.preventDefault(), setAllTokens(!allTokens))}>
+									{allTokens ? "Show fewer" : "Show all"}
+								</a>
+							</>
+						) : undefined
+					}
+				>
+					{unusedTokens.length ? (
+						<div className="sm-list">
+							{shownTokens.map((t) => (
+								<a key={t.name} className="sm-list-row" href={href(`/token/${t.name}`)}>
+									<span className="sm-grow sm-mono" style={{ fontSize: 13 }}>
+										{t.cssVar}
+									</span>
+									<span className="sm-muted sm-mono" style={{ fontSize: 12 }}>
+										{t.value.length > 22 ? `${t.value.slice(0, 22)}…` : t.value}
+									</span>
+								</a>
 							))}
-						</tbody>
-					</table>
-				) : (
-					<p className="sm-muted">None. Everything goes through the tokens.</p>
-				)}
-			</Section>
-
-			<Section title="Unused tokens" hint="Defined, but not used anywhere in the project.">
-				{unusedTokens.length ? (
-					<div className="sm-chips">
-						{unusedTokens.map((t) => (
-							<button key={t.name} type="button" className="sm-link-chip" onClick={() => navigate(`/token/${t.name}`)}>
-								{t.cssVar}
-							</button>
-						))}
-					</div>
-				) : (
-					<p className="sm-muted">Every token is in use.</p>
-				)}
-			</Section>
-
-			<Section title="Unused components" hint="Exported from the library, never rendered in the product.">
-				{unusedComponents.length ? (
-					<div className="sm-chips">
-						{unusedComponents.map((c) => (
-							<button key={c.id} type="button" className="sm-link-chip" onClick={() => navigate(`/c/${c.id}`)}>
-								{c.title}
-							</button>
-						))}
-					</div>
-				) : (
-					<p className="sm-muted">Every component is used.</p>
-				)}
-			</Section>
+						</div>
+					) : (
+						<p className="sm-empty">Every token is in use.</p>
+					)}
+				</Panel>
+				<Panel title="Unused components" note="Exported, never rendered in the product">
+					{unusedComponents.length ? (
+						<div className="sm-list">
+							{unusedComponents.map((c) => (
+								<a key={c.id} className="sm-list-row" href={href(`/c/${c.id}`)}>
+									<span className="sm-grow">{c.title}</span>
+									<span className="sm-muted sm-mono" style={{ fontSize: 12 }}>
+										{c.file.split("/").pop()}
+									</span>
+								</a>
+							))}
+						</div>
+					) : (
+						<p className="sm-empty">Every component is rendered somewhere in the product.</p>
+					)}
+				</Panel>
+			</div>
 		</article>
 	);
 }

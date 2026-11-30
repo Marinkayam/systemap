@@ -100,8 +100,8 @@ export function Render({
 }) {
 	const { comp: Comp, error } = useExport(component.file, ex.name);
 	const fallback = (msg: string) => (
-		<div className="sm-render-error" title={msg}>
-			{compact ? "!" : (
+		<div className={compact ? "sm-render-dot" : "sm-render-error"} title={msg}>
+			{compact ? "can’t render" : (
 				<>
 					<strong>Can’t render on its own</strong>
 					<span>{msg.split("\n")[0].slice(0, 160)}</span>
@@ -152,7 +152,7 @@ function EmptyWatch({ children, compact, name }: { children: ReactNode; compact?
 			</span>
 			{empty ? (
 				compact ? (
-					<span className="sm-muted">∅</span>
+					<span className="sm-render-dot">renders nothing</span>
 				) : (
 					<div className="sm-render-error is-quiet">
 						<strong>Renders nothing with sample props</strong>
