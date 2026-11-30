@@ -1,0 +1,13 @@
+{
+  "name": "Pebble UI",
+  "examples": {
+    "Tabs": {
+      "items": [
+        { "id": "overview", "label": "Overview" },
+        { "id": "activity", "label": "Activity" },
+        { "id": "settings", "label": "Settings" }
+      ],
+      "value": "overview"
+    }
+  }
+}

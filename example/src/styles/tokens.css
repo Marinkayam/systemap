@@ -1,0 +1,50 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
+@import "tailwindcss";
+
+/* Pebble UI tokens — a small, calm kit for product screens. */
+@theme {
+  --color-ink: #16181d; /* text and the primary action */
+  --color-ink-muted: #5b616e; /* secondary text */
+  --color-ink-faint: #8a909c; /* placeholders, disabled */
+  --color-canvas: #f6f7f9; /* app background */
+  --color-surface: #ffffff; /* cards and inputs */
+  --color-line: #e3e6eb; /* borders */
+  --color-line-strong: #c9ced6; /* input borders */
+
+  --color-moss: #2f6f4f; /* the brand */
+  --color-moss-soft: #e4f1ea;
+  --color-moss-deep: #1f4d37;
+
+  --color-sky: #2563a6; /* information and links */
+  --color-sky-soft: #e5eef8;
+  --color-amber: #9a5b06; /* warnings */
+  --color-amber-soft: #fdf3dc;
+  --color-ember: #b42318; /* errors and destructive actions */
+  --color-ember-soft: #fde8e6;
+  --color-sand: #efe6d6; /* an old accent, kept for the marketing site */
+
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-caption: 0.75rem;
+  --text-body: 0.875rem;
+  --text-lead: 1rem;
+  --text-title: 1.25rem;
+  --text-display: 1.75rem;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-pill: 999px;
+
+  --shadow-raised: 0 1px 2px rgb(22 24 29 / 0.06), 0 1px 3px rgb(22 24 29 / 0.08);
+  --shadow-overlay: 0 12px 32px rgb(22 24 29 / 0.16);
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
